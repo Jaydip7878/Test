@@ -9,6 +9,7 @@ import {
   clearMessages,
 } from '../store/productsSlice'
 import { logout } from '../store/authSlice'
+import './Products.css'
 
 const emptyForm = {
   title: '',
@@ -17,6 +18,7 @@ const emptyForm = {
   brand: '',
   category: '',
   description: '',
+  thumbnail: '',
 }
 
 function Products() {
@@ -30,6 +32,7 @@ function Products() {
   const [isEditing, setIsEditing] = useState(false)
   const [editId, setEditId] = useState(null)
   const [formData, setFormData] = useState(emptyForm)
+  const [imagePreview, setImagePreview] = useState('')
   const [formError, setFormError] = useState('')
   const [searchText, setSearchText] = useState('')
   const [deleteConfirmId, setDeleteConfirmId] = useState(null)
@@ -38,7 +41,6 @@ function Products() {
     dispatch(fetchProducts())
   }, [dispatch])
 
-  // auto hide success message after 3 sec
   useEffect(() => {
     if (successMsg) {
       const timer = setTimeout(() => dispatch(clearMessages()), 3000)
@@ -53,6 +55,7 @@ function Products() {
 
   const handleOpenAdd = () => {
     setFormData(emptyForm)
+    setImagePreview('')
     setFormError('')
     setIsEditing(false)
     setEditId(null)
@@ -67,7 +70,9 @@ function Products() {
       brand: product.brand || '',
       category: product.category || '',
       description: product.description || '',
+      thumbnail: product.thumbnail || '',
     })
+    setImagePreview(product.thumbnail || '')
     setFormError('')
     setIsEditing(true)
     setEditId(product.id)
@@ -76,11 +81,33 @@ function Products() {
 
   const handleCloseModal = () => {
     setShowModal(false)
+    setImagePreview('')
     setFormError('')
   }
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
+  }
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+
+    const maxSizeMB = 5
+    const maxSizeBytes = maxSizeMB * 1024 * 1024
+
+    if (file.size > maxSizeBytes) {
+      setFormError(`Image size must be less than ${maxSizeMB}MB. Selected file is ${(file.size / 1024 / 1024).toFixed(2)}MB.`)
+      e.target.value = ''
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      setImagePreview(reader.result)
+      setFormData({ ...formData, thumbnail: reader.result })
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleSubmit = (e) => {
@@ -120,7 +147,6 @@ function Products() {
     setDeleteConfirmId(null)
   }
 
-  // filter products by search
   const filteredProducts = products.filter((p) =>
     p.title.toLowerCase().includes(searchText.toLowerCase()) ||
     (p.brand && p.brand.toLowerCase().includes(searchText.toLowerCase())) ||
@@ -128,113 +154,95 @@ function Products() {
   )
 
   return (
-    <div style={styles.page}>
+    <div className="products-page">
       {/* Navbar */}
-      <div style={styles.navbar}>
-        <h3 style={{ margin: 0, color: '#fff' }}>My App</h3>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <span style={{ color: '#c7d2fe', fontSize: '14px' }}>Hi, {user?.firstName}</span>
-          <button onClick={() => navigate('/home')} style={styles.navBtn}>Home</button>
-          <button onClick={handleLogout} style={styles.logoutBtn}>Logout</button>
+      <div className="navbar">
+        <h3>My App</h3>
+        <div className="navbar-right">
+          <span>Hi, {user?.firstName}</span>
+          <button onClick={() => navigate('/home')} className="btn-nav">Home</button>
+          <button onClick={handleLogout} className="btn-logout">Logout</button>
         </div>
       </div>
 
-      <div style={styles.container}>
+      <div className="products-container">
         {/* Page Header */}
-        <div style={styles.pageHeader}>
+        <div className="page-header">
           <div>
-            <h2 style={styles.pageTitle}>Products</h2>
-            <p style={styles.pageSubtitle}>
+            <h2>Products</h2>
+            <p>
               Total Records: <strong>{products.length}</strong>
               {searchText && ` | Showing: ${filteredProducts.length}`}
             </p>
           </div>
-          <button onClick={handleOpenAdd} style={styles.addBtn}>
+          <button onClick={handleOpenAdd} className="btn-add">
             + Add Product
           </button>
         </div>
 
-        {/* Success / Error messages */}
-        {successMsg && (
-          <div style={styles.successBar}>{successMsg}</div>
-        )}
-        {error && (
-          <div style={styles.errorBar}>{error}</div>
-        )}
+        {successMsg && <div className="success-bar">{successMsg}</div>}
+        {error && <div className="error-bar">{error}</div>}
 
         {/* Search */}
-        <div style={styles.searchRow}>
+        <div className="search-row">
           <input
             type="text"
             placeholder="Search by title, brand or category..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            style={styles.searchInput}
+            className="search-input"
           />
         </div>
 
-        {/* Table */}
-        {loading && <p style={styles.loadingText}>Loading products...</p>}
+        {loading && <p className="loading-text">Loading products...</p>}
 
         {!loading && (
-          <div style={styles.tableWrapper}>
-            <table style={styles.table}>
+          <div className="table-wrapper">
+            <table className="products-table">
               <thead>
-                <tr style={styles.theadRow}>
-                  <th style={styles.th}>#</th>
-                  <th style={styles.th}>Title</th>
-                  <th style={styles.th}>Category</th>
-                  <th style={styles.th}>Brand</th>
-                  <th style={styles.th}>Price ($)</th>
-                  <th style={styles.th}>Stock</th>
-                  <th style={styles.th}>Rating</th>
-                  <th style={styles.th}>Actions</th>
+                <tr>
+                  <th>#</th>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Brand</th>
+                  <th>Price ($)</th>
+                  <th>Stock</th>
+                  <th>Rating</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan="8" style={styles.noData}>No products found.</td>
+                    <td colSpan="8" className="no-data">No products found.</td>
                   </tr>
                 ) : (
                   filteredProducts.map((product, index) => (
-                    <tr key={product.id} style={index % 2 === 0 ? styles.trEven : styles.trOdd}>
-                      <td style={styles.td}>{index + 1}</td>
-                      <td style={styles.td}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <tr key={product.id}>
+                      <td>{index + 1}</td>
+                      <td>
+                        <div className="product-title-cell">
                           <img
                             src={product.thumbnail}
                             alt={product.title}
-                            style={styles.thumbnail}
+                            className="product-thumb"
                             onError={(e) => (e.target.style.display = 'none')}
                           />
-                          <span style={{ fontWeight: '500' }}>{product.title}</span>
+                          <span>{product.title}</span>
                         </div>
                       </td>
-                      <td style={styles.td}>
-                        <span style={styles.categoryBadge}>{product.category}</span>
-                      </td>
-                      <td style={styles.td}>{product.brand || '-'}</td>
-                      <td style={styles.td}>${product.price}</td>
-                      <td style={styles.td}>
-                        <span style={{ color: product.stock < 10 ? '#dc2626' : '#16a34a' }}>
+                      <td><span className="category-badge">{product.category}</span></td>
+                      <td>{product.brand || '-'}</td>
+                      <td>${product.price}</td>
+                      <td>
+                        <span className={product.stock < 10 ? 'stock-low' : 'stock-ok'}>
                           {product.stock}
                         </span>
                       </td>
-                      <td style={styles.td}>⭐ {product.rating}</td>
-                      <td style={styles.td}>
-                        <button
-                          onClick={() => handleOpenEdit(product)}
-                          style={styles.editBtn}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(product.id)}
-                          style={styles.deleteBtn}
-                        >
-                          Delete
-                        </button>
+                      <td>⭐ {product.rating}</td>
+                      <td>
+                        <button onClick={() => handleOpenEdit(product)} className="btn-edit">Edit</button>
+                        <button onClick={() => handleDeleteClick(product.id)} className="btn-delete">Delete</button>
                       </td>
                     </tr>
                   ))
@@ -247,89 +255,113 @@ function Products() {
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div style={styles.overlay}>
-          <div style={styles.modal}>
-            <h3 style={styles.modalTitle}>
-              {isEditing ? 'Edit Product' : 'Add New Product'}
-            </h3>
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>{isEditing ? 'Edit Product' : 'Add New Product'}</h3>
 
-            {formError && <p style={styles.formError}>{formError}</p>}
+            {formError && <p className="form-error">{formError}</p>}
 
             <form onSubmit={handleSubmit}>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Title *</label>
+              <div className="modal-form-group">
+                <label>Title *</label>
                 <input
                   name="title"
                   value={formData.title}
                   onChange={handleChange}
                   placeholder="Product title"
-                  style={styles.input}
                 />
               </div>
 
-              <div style={styles.row}>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Price ($) *</label>
+              <div className="modal-form-group">
+                <label>Product Image</label>
+                <div className="image-upload-box">
+                  {imagePreview ? (
+                    <div className="image-preview-wrapper">
+                      <img src={imagePreview} alt="preview" className="image-preview" />
+                      <button
+                        type="button"
+                        className="btn-remove-image"
+                        onClick={() => {
+                          setImagePreview('')
+                          setFormData({ ...formData, thumbnail: '' })
+                        }}
+                      >
+                        ✕ Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="image-upload-label" htmlFor="image-input">
+                      <span className="upload-icon">📁</span>
+                      <span>Click to upload image</span>
+                      <span className="upload-hint">PNG, JPG, JPEG — Max 2MB</span>
+                    </label>
+                  )}
+                  <input
+                    id="image-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="image-file-input"
+                  />
+                </div>
+              </div>
+
+              <div className="modal-row">
+                <div className="modal-form-group">
+                  <label>Price ($) *</label>
                   <input
                     name="price"
                     value={formData.price}
                     onChange={handleChange}
                     placeholder="e.g. 99.99"
-                    style={styles.input}
                   />
                 </div>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Stock *</label>
+                <div className="modal-form-group">
+                  <label>Stock *</label>
                   <input
                     name="stock"
                     value={formData.stock}
                     onChange={handleChange}
                     placeholder="e.g. 50"
-                    style={styles.input}
                   />
                 </div>
               </div>
 
-              <div style={styles.row}>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Brand</label>
+              <div className="modal-row">
+                <div className="modal-form-group">
+                  <label>Brand</label>
                   <input
                     name="brand"
                     value={formData.brand}
                     onChange={handleChange}
                     placeholder="Brand name"
-                    style={styles.input}
                   />
                 </div>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Category *</label>
+                <div className="modal-form-group">
+                  <label>Category *</label>
                   <input
                     name="category"
                     value={formData.category}
                     onChange={handleChange}
                     placeholder="e.g. electronics"
-                    style={styles.input}
                   />
                 </div>
               </div>
 
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Description</label>
+              <div className="modal-form-group">
+                <label>Description</label>
                 <textarea
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
                   placeholder="Product description"
                   rows={3}
-                  style={{ ...styles.input, resize: 'vertical' }}
                 />
               </div>
 
-              <div style={styles.modalActions}>
-                <button type="button" onClick={handleCloseModal} style={styles.cancelBtn}>
-                  Cancel
-                </button>
-                <button type="submit" style={styles.saveBtn} disabled={loading}>
+              <div className="modal-actions">
+                <button type="button" onClick={handleCloseModal} className="btn-cancel">Cancel</button>
+                <button type="submit" className="btn-save" disabled={loading}>
                   {loading ? 'Saving...' : isEditing ? 'Update' : 'Add Product'}
                 </button>
               </div>
@@ -340,277 +372,19 @@ function Products() {
 
       {/* Delete Confirm Modal */}
       {deleteConfirmId && (
-        <div style={styles.overlay}>
-          <div style={{ ...styles.modal, maxWidth: '360px', textAlign: 'center' }}>
-            <h3 style={{ color: '#333', marginBottom: '12px' }}>Delete Product?</h3>
-            <p style={{ color: '#6b7280', marginBottom: '24px' }}>
-              Are you sure you want to delete this product? This action cannot be undone.
-            </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <button onClick={() => setDeleteConfirmId(null)} style={styles.cancelBtn}>
-                Cancel
-              </button>
-              <button onClick={handleDeleteConfirm} style={{ ...styles.deleteBtn, padding: '10px 24px' }}>
-                Yes, Delete
-              </button>
+        <div className="modal-overlay">
+          <div className="confirm-modal">
+            <h3>Delete Product?</h3>
+            <p>Are you sure you want to delete this product? This action cannot be undone.</p>
+            <div className="confirm-modal-actions">
+              <button onClick={() => setDeleteConfirmId(null)} className="btn-cancel">Cancel</button>
+              <button onClick={handleDeleteConfirm} className="btn-confirm-delete">Yes, Delete</button>
             </div>
           </div>
         </div>
       )}
     </div>
   )
-}
-
-const styles = {
-  page: {
-    minHeight: '100vh',
-    backgroundColor: '#f0f2f5',
-  },
-  navbar: {
-    backgroundColor: '#4f46e5',
-    padding: '16px 32px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  navBtn: {
-    backgroundColor: 'transparent',
-    color: '#fff',
-    border: '1px solid rgba(255,255,255,0.4)',
-    padding: '7px 14px',
-    borderRadius: '5px',
-    cursor: 'pointer',
-    fontSize: '14px',
-  },
-  logoutBtn: {
-    backgroundColor: '#fff',
-    color: '#4f46e5',
-    border: 'none',
-    padding: '8px 16px',
-    borderRadius: '5px',
-    cursor: 'pointer',
-    fontWeight: '600',
-  },
-  container: {
-    padding: '24px 32px',
-  },
-  pageHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '20px',
-  },
-  pageTitle: {
-    margin: '0 0 4px',
-    color: '#111',
-    fontSize: '24px',
-  },
-  pageSubtitle: {
-    margin: 0,
-    color: '#6b7280',
-    fontSize: '14px',
-  },
-  addBtn: {
-    backgroundColor: '#4f46e5',
-    color: '#fff',
-    border: 'none',
-    padding: '10px 20px',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '14px',
-    fontWeight: '600',
-  },
-  successBar: {
-    backgroundColor: '#d1fae5',
-    color: '#065f46',
-    padding: '12px 16px',
-    borderRadius: '6px',
-    marginBottom: '16px',
-    fontSize: '14px',
-  },
-  errorBar: {
-    backgroundColor: '#fee2e2',
-    color: '#dc2626',
-    padding: '12px 16px',
-    borderRadius: '6px',
-    marginBottom: '16px',
-    fontSize: '14px',
-  },
-  searchRow: {
-    marginBottom: '16px',
-  },
-  searchInput: {
-    padding: '10px 14px',
-    border: '1px solid #ddd',
-    borderRadius: '6px',
-    fontSize: '14px',
-    width: '300px',
-    outline: 'none',
-  },
-  loadingText: {
-    textAlign: 'center',
-    color: '#6b7280',
-    padding: '40px 0',
-  },
-  tableWrapper: {
-    backgroundColor: '#fff',
-    borderRadius: '8px',
-    boxShadow: '0 1px 6px rgba(0,0,0,0.08)',
-    overflowX: 'auto',
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-  },
-  theadRow: {
-    backgroundColor: '#f9fafb',
-    borderBottom: '2px solid #e5e7eb',
-  },
-  th: {
-    padding: '12px 16px',
-    textAlign: 'left',
-    fontSize: '12px',
-    fontWeight: '600',
-    color: '#6b7280',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-  },
-  td: {
-    padding: '12px 16px',
-    fontSize: '14px',
-    color: '#374151',
-    borderBottom: '1px solid #f3f4f6',
-  },
-  trEven: {
-    backgroundColor: '#fff',
-  },
-  trOdd: {
-    backgroundColor: '#fafafa',
-  },
-  noData: {
-    textAlign: 'center',
-    padding: '40px',
-    color: '#9ca3af',
-  },
-  thumbnail: {
-    width: '40px',
-    height: '40px',
-    borderRadius: '6px',
-    objectFit: 'cover',
-  },
-  categoryBadge: {
-    backgroundColor: '#ede9fe',
-    color: '#6d28d9',
-    padding: '3px 8px',
-    borderRadius: '12px',
-    fontSize: '12px',
-    fontWeight: '500',
-  },
-  editBtn: {
-    backgroundColor: '#dbeafe',
-    color: '#1d4ed8',
-    border: 'none',
-    padding: '5px 12px',
-    borderRadius: '5px',
-    cursor: 'pointer',
-    fontSize: '12px',
-    marginRight: '6px',
-    fontWeight: '500',
-  },
-  deleteBtn: {
-    backgroundColor: '#fee2e2',
-    color: '#dc2626',
-    border: 'none',
-    padding: '5px 12px',
-    borderRadius: '5px',
-    cursor: 'pointer',
-    fontSize: '12px',
-    fontWeight: '500',
-  },
-  // Modal
-  overlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-  },
-  modal: {
-    backgroundColor: '#fff',
-    padding: '32px',
-    borderRadius: '10px',
-    width: '100%',
-    maxWidth: '520px',
-    maxHeight: '90vh',
-    overflowY: 'auto',
-  },
-  modalTitle: {
-    margin: '0 0 20px',
-    color: '#111',
-    fontSize: '18px',
-  },
-  formError: {
-    backgroundColor: '#fee2e2',
-    color: '#dc2626',
-    padding: '10px',
-    borderRadius: '5px',
-    marginBottom: '16px',
-    fontSize: '14px',
-  },
-  formGroup: {
-    marginBottom: '14px',
-    flex: 1,
-  },
-  row: {
-    display: 'flex',
-    gap: '12px',
-  },
-  label: {
-    display: 'block',
-    marginBottom: '5px',
-    fontSize: '13px',
-    fontWeight: '500',
-    color: '#374151',
-  },
-  input: {
-    width: '100%',
-    padding: '9px 12px',
-    border: '1px solid #d1d5db',
-    borderRadius: '5px',
-    fontSize: '14px',
-    boxSizing: 'border-box',
-    outline: 'none',
-  },
-  modalActions: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: '10px',
-    marginTop: '8px',
-  },
-  cancelBtn: {
-    backgroundColor: '#f3f4f6',
-    color: '#374151',
-    border: 'none',
-    padding: '10px 20px',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '14px',
-  },
-  saveBtn: {
-    backgroundColor: '#4f46e5',
-    color: '#fff',
-    border: 'none',
-    padding: '10px 24px',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '14px',
-    fontWeight: '600',
-  },
 }
 
 export default Products
